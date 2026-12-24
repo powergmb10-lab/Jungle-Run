@@ -1,92 +1,29 @@
 
 let musicTimer=null;
 let musicStep=0;
-let nextMusicTime=0;
 
-function playTone(freq,duration,type,volume,time){
+function musicNote(freq,duration,type,volume,when){
  if(muted || !audioCtx)return;
 
  let osc=audioCtx.createOscillator();
  let gain=audioCtx.createGain();
 
  osc.type=type;
- osc.frequency.setValueAtTime(freq,time);
+ osc.frequency.setValueAtTime(freq,when);
 
- gain.gain.setValueAtTime(.001,time);
- gain.gain.linearRampToValueAtTime(volume,time+.025);
- gain.gain.exponentialRampToValueAtTime(.001,time+duration);
-
- osc.connect(gain);
- gain.connect(audioCtx.destination);
- osc.start(time);
- osc.stop(time+duration+.04);
-}
-
-function kick(time){
- let osc=audioCtx.createOscillator();
- let gain=audioCtx.createGain();
-
- osc.type="sine";
- osc.frequency.setValueAtTime(150,time);
- osc.frequency.exponentialRampToValueAtTime(40,time+.16);
-
- gain.gain.setValueAtTime(.4,time);
- gain.gain.exponentialRampToValueAtTime(.001,time+.18);
+ gain.gain.setValueAtTime(.001,when);
+ gain.gain.linearRampToValueAtTime(volume,when+.02);
+ gain.gain.exponentialRampToValueAtTime(.001,when+duration);
 
  osc.connect(gain);
  gain.connect(audioCtx.destination);
- osc.start(time);
- osc.stop(time+.2);
-}
 
-function snare(time){
- let buffer=audioCtx.createBuffer(
-  1,audioCtx.sampleRate*.12,audioCtx.sampleRate
- );
- let data=buffer.getChannelData(0);
-
- for(let i=0;i<data.length;i++){
-  data[i]=Math.random()*2-1;
- }
-
- let noise=audioCtx.createBufferSource();
- let gain=audioCtx.createGain();
-
- noise.buffer=buffer;
- gain.gain.setValueAtTime(.16,time);
- gain.gain.exponentialRampToValueAtTime(.001,time+.12);
-
- noise.connect(gain);
- gain.connect(audioCtx.destination);
- noise.start(time);
-}
-
-function musicBeat(){
- if(!running || muted || !audioCtx)return;
-
- let t=audioCtx.currentTime;
- let step=musicStep%16;
-
- let melody=[
-  659,784,988,784,
-  587,698,880,698,
-  659,784,1046,988,
-  880,784,698,784
- ];
-
- playTone(melody[step],.19,"square",.035,t);
- playTone([165,165,196,196][Math.floor(step/4)],.20,
-  "sawtooth",.045,t);
-
- if(step%4===0)kick(t);
- if(step===4||step===12)snare(t);
-
- playTone(4500,.035,"square",.012,t);
-
- musicStep++;
+ osc.start(when);
+ osc.stop(when+duration+.03);
 }
 
 function startMusic(){
+ if(muted)return;
  if(!audioCtx)
   audioCtx=new(window.AudioContext||window.webkitAudioContext)();
 
@@ -94,8 +31,26 @@ function startMusic(){
  clearInterval(musicTimer);
  musicStep=0;
 
- musicBeat();
- musicTimer=setInterval(musicBeat,150);
+ musicTimer=setInterval(()=>{
+  if(!running || muted)return;
+
+  let t=audioCtx.currentTime;
+  let notes=[523,659,784,659,587,698,880,698];
+  let n=notes[musicStep%8];
+
+  musicNote(n,.13,"square",.025,t);
+  musicNote(n/2,.17,"sawtooth",.035,t);
+
+  if(musicStep%4===0){
+   musicNote(100,.16,"sine",.15,t);
+  }
+
+  if(musicStep%4===2){
+   musicNote(180,.10,"triangle",.08,t);
+  }
+
+  musicStep++;
+ },160);
 }
 
 function stopMusic(){

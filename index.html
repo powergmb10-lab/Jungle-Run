@@ -1,0 +1,259 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jungle Run Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#101820;color:white;
+ text-align:center;font-family:Arial;
+}
+h1{color:#ffc928;margin:15px}
+canvas{
+ width:95%;max-width:500px;height:65vh;
+ background:#315d32;display:block;margin:auto;
+ border:3px solid #ffc928;border-radius:12px;
+}
+button{
+ padding:13px 18px;margin:5px;
+ border:0;border-radius:10px;
+ background:#ffc928;color:#111;
+ font-size:16px;font-weight:bold;
+}
+#score{font-size:20px;margin:10px}
+</style>
+</head>
+<body>
+
+<h1>🌴 JUNGLE RUN 🌴</h1>
+<div id="score">Score: 0 | Coins: 0</div>
+
+<canvas id="game" width="500" height="600"></canvas>
+
+<div>
+<button onclick="startGame()">▶ START</button>
+<button onclick="toggleSound()" id="soundBtn">🔊 SOUND ON</button>
+</div>
+<div>
+<button onclick="move(-1)">⬅ LEFT</button>
+<button onclick="jump()">⬆ JUMP</button>
+<button onclick="slide()">⬇ SLIDE</button>
+<button onclick="move(1)">RIGHT ➡</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let audioCtx=null,muted=false;
+let running=false,score=0,coins=0;
+let player={x:230,y:490,w:40,h:60};
+let obstacles=[],gold=[],speed=4,frame=0;
+let jumping=false,sliding=false;
+
+function audio(){
+ if(!audioCtx)
+ audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+ if(audioCtx.state==="suspended")audioCtx.resume();
+}
+
+function tone(f,d,type="sine",v=.07){
+ if(muted)return;
+ audio();
+ let o=audioCtx.createOscillator();
+ let g=audioCtx.createGain();
+ o.type=type;o.frequency.value=f;
+ g.gain.setValueAtTime(v,audioCtx.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+d);
+ o.connect(g);g.connect(audioCtx.destination);
+ o.start();o.stop(audioCtx.currentTime+d);
+}
+
+function sound(name){
+ if(name==="jump")tone(500,.2);
+ if(name==="coin"){
+  tone(900,.12);
+  setTimeout(()=>tone(1300,.15),100);
+ }
+ if(name==="click")tone(350,.08);
+ if(name==="over"){
+  tone(300,.3,"sawtooth");
+  setTimeout(()=>tone(180,.4),250);
+ }
+}
+
+let musicTimer=null;
+function startMusic(){
+ audio();
+ clearInterval(musicTimer);
+ musicTimer=setInterval(()=>{
+  if(running&&!muted){
+   tone(1100,.12,"sine",.018);
+   setTimeout(()=>tone(1450,.12,"sine",.015),180);
+   tone(110,.25,"sine",.025);
+  }
+ },1400);
+}
+function stopMusic(){clearInterval(musicTimer)}
+
+function toggleSound(){
+ muted=!muted;
+ document.getElementById("soundBtn").innerText=
+ muted?"🔇 SOUND OFF":"🔊 SOUND ON";
+ sound("click");
+}
+
+function move(dir){
+ if(!running)return;
+ player.x=Math.max(10,Math.min(450,player.x+dir*55));
+ sound("click");
+}
+
+function jump(){
+ if(!running||jumping)return;
+ jumping=true;
+ player.y-=100;
+ sound("jump");
+ setTimeout(()=>{
+  player.y=490;jumping=false;
+ },500);
+}
+
+function slide(){
+ if(!running||sliding)return;
+ sliding=true;
+ player.h=30;
+ player.y=520;
+ sound("click");
+ setTimeout(()=>{
+  player.h=60;player.y=490;sliding=false;
+ },600);
+}
+
+function startGame(){
+ sound("click");
+ score=0;coins=0;speed=4;frame=0;
+ obstacles=[];gold=[];
+ player.x=230;player.y=490;
+ player.h=60;
+ running=true;
+ startMusic();
+ requestAnimationFrame(loop);
+}
+
+function drawBackground(){
+ ctx.fillStyle="#315d32";
+ ctx.fillRect(0,0,500,600);
+
+ ctx.fillStyle="#174722";
+ for(let i=0;i<10;i++){
+  let x=(i*70+frame*-.4)%550;
+  ctx.beginPath();
+  ctx.arc(x,90,40,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.fillStyle="#77745a";
+ ctx.fillRect(80,0,340,600);
+ ctx.fillStyle="#d8c69b";
+ ctx.fillRect(90,0,320,600);
+
+ ctx.fillStyle="#176b28";
+ for(let i=0;i<8;i++){
+  let x=(i*100+frame*-.7)%550;
+  ctx.fillRect(x,0,7,600);
+ }
+}
+
+function drawPlayer(){
+ ctx.font="42px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("🏃",player.x+20,player.y+42);
+}
+
+function drawItems(){
+ obstacles.forEach(o=>{
+  ctx.font="38px Arial";
+  ctx.fillText("🌳",o.x,o.y);
+ });
+ gold.forEach(c=>{
+  ctx.font="27px Arial";
+  ctx.fillText("🪙",c.x,c.y);
+ });
+}
+
+function endGame(){
+ running=false;
+ stopMusic();
+ sound("over");
+ ctx.fillStyle="rgba(0,0,0,.75)";
+ ctx.fillRect(0,0,500,600);
+ ctx.fillStyle="#ffc928";
+ ctx.font="bold 38px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("GAME OVER",250,260);
+ ctx.fillStyle="white";
+ ctx.font="24px Arial";
+ ctx.fillText("Score: "+score,250,315);
+ ctx.fillText("Coins: "+coins,250,355);
+ ctx.font="18px Arial";
+ ctx.fillText("Press START to Play Again",250,410);
+}
+
+function loop(){
+ if(!running)return;
+ frame++;
+ score++;
+ if(frame%75===0){
+  obstacles.push({x:Math.random()*420+40,y:-20});
+ }
+ if(frame%95===0){
+  gold.push({x:Math.random()*420+40,y:-20});
+ }
+ speed=4+Math.min(score/1000,5);
+
+ drawBackground();
+
+ obstacles.forEach(o=>o.y+=speed);
+ gold.forEach(c=>c.y+=speed);
+
+ obstacles=obstacles.filter(o=>o.y<650);
+ gold=gold.filter(c=>c.y<650);
+
+ drawItems();
+ drawPlayer();
+
+ obstacles.forEach(o=>{
+  if(Math.abs(o.x-player.x)<38 &&
+     o.y>player.y-35 && o.y<player.y+35){
+   endGame();
+  }
+ });
+
+ gold=gold.filter(c=>{
+  if(Math.abs(c.x-player.x)<35 &&
+     Math.abs(c.y-player.y)<45){
+   coins++;
+   sound("coin");
+   return false;
+  }
+  return true;
+ });
+
+ document.getElementById("score").innerText=
+ "Score: "+score+" | Coins: "+coins;
+
+ requestAnimationFrame(loop);
+}
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+ if(e.key==="ArrowUp"||e.key===" ")jump();
+ if(e.key==="ArrowDown")slide();
+});
+</script>
+</body>
+</html>

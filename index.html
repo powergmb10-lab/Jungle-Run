@@ -75,7 +75,18 @@ button:active{
 
 <div class="controls">
 <button onclick="startGame()">▶ PLAY</button>
-<button onclick="toggleSound()" id="soundBtn">🔊 SOUND ON</button>
+<button onclick="toggleSound(function toggleSound(){
+ muted=!muted;
+
+ document.getElementById("soundBtn").innerText=
+ muted?"🔇 SOUND OFF":"🔊 SOUND ON";
+
+ if(muted){
+  stopMusic();
+ }else if(running){
+  startMusic();
+ }
+})" id="soundBtn">🔊 SOUND ON</button>
 </div>
 
 <div class="controls">

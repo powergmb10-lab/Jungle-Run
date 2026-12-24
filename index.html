@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jungle Run Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:white;text-align:center;font-family:Arial}
+h1{color:#ffc928}
+canvas{width:100%;max-width:500px;height:65vh;background:#315d32;display:block;margin:auto}
+.controls{display:flex;justify-content:center;gap:12px;margin:12px}
+button{padding:14px 20px;border:0;border-radius:12px;background:#ffbd27;font-size:20px;font-weight:bold}
+#start{position:fixed;inset:0;background:#10251dee;display:flex;flex-direction:column;justify-content:center;align-items:center}
+</style>
+</head>
+<body>
+<h1>🌴 JUNGLE RUN</h1>
+<div>🏆 Score: <span id="score">0</span> | 🪙 Coins: <span id="coins">0</span></div>
+<canvas id="game" width="500" height="650"></canvas>
+<div class="controls">
+<button onclick="move(-1)">⬅</button>
+<button onclick="jump()">⬆ JUMP</button>
+<button onclick="slide()">⬇ SLIDE</button>
+<button onclick="move(1)">➡</button>
+</div>
+<div id="start">
+<h1>🏃 JUNGLE RUN</h1>
+<p>Collect coins and avoid obstacles!</p>
+<button onclick="begin()">START GAME ▶</button>
+</div>
+<script>
+const c=document.getElementById("game"),ctx=c.getContext("2d");
+let lane=1,score=0,coins=0,items=[],running=false,frame=0,jy=0,vy=0,sl=0;
+function move(d){if(running)lane=Math.max(0,Math.min(2,lane+d))}
+function jump(){if(running&&jy===0)vy=17}
+function slide(){if(running)sl=35}
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft")move(-1);
+if(e.key==="ArrowRight")move(1);
+if(e.key==="ArrowUp"||e.key===" ")jump();
+if(e.key==="ArrowDown")slide();
+});
+let sx=0,sy=0;
+c.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+c.addEventListener("touchend",e=>{
+let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);
+else if(dy<0)jump();else slide();
+},{passive:true});
+function draw(){
+ctx.clearRect(0,0,500,650);
+ctx.fillStyle="#286039";ctx.fillRect(0,0,500,650);
+ctx.fillStyle="#78664e";ctx.beginPath();
+ctx.moveTo(180,0);ctx.lineTo(320,0);ctx.lineTo(490,650);ctx.lineTo(10,650);ctx.fill();
+ctx.strokeStyle="#eee";ctx.setLineDash([25,25]);ctx.lineWidth=4;
+ctx.beginPath();ctx.moveTo(225,0);ctx.lineTo(165,650);ctx.moveTo(275,0);ctx.lineTo(335,650);ctx.stroke();ctx.setLineDash([]);
+for(let i=0;i<8;i++){
+let y=(i*100+frame*5)%650;
+ctx.fillStyle="#174725";ctx.beginPath();ctx.arc(25,y,25,0,7);ctx.fill();
+ctx.beginPath();ctx.arc(475,y,25,0,7);ctx.fill();
+}
+items.forEach(o=>{
+let x=250+(o.l-1)*125,y=o.y;
+if(o.type==="coin"){
+ctx.fillStyle="#ffdf00";ctx.beginPath();ctx.arc(x,y,13,0,7);ctx.fill();
+ctx.fillStyle="#9b6500";ctx.font="bold 15px Arial";ctx.fillText("$",x-5,y+5);
+}else{
+ctx.fillStyle=o.type==="block"?"#999":"#c98a35";
+ctx.fillRect(x-23,y-35,46,35);
+}
+});
+let px=250+(lane-1)*125,py=555-jy;
+ctx.fillStyle="#ffcc99";ctx.beginPath();ctx.arc(px,py-42,18,0,7);ctx.fill();
+ctx.fillStyle="#ed4535";ctx.fillRect(px-16,py-23,32,43);
+ctx.fillStyle="#233b75";ctx.fillRect(px-15,py+20,12,27);
+ctx.fillRect(px+3,py+20,12,27);
+}
+function end(){
+running=false;
+document.getElementById("start").style.display="flex";
+document.getElementById("start").innerHTML="<h1>GAME OVER!</h1><h2>Score: "+Math.floor(score)+"</h2><button onclick='begin()'>PLAY AGAIN ↻</button>";
+}
+function loop(){
+if(!running)return;
+frame++;score+=0.15;
+if(vy!==0||jy>0){jy+=vy;vy-=0.85;if(jy<=0){jy=0;vy=0}}
+if(sl>0)sl--;
+if(frame%42===0){
+let l=Math.floor(Math.random()*3);
+let type=Math.random()<0.55?"coin":Math.random()<0.5?"block":"bar";
+items.push({l,y:-20,type});
+}
+items.forEach(o=>o.y+=5+Math.min(5,score/500));
+items=items.filter(o=>{
+if(o.y>515&&o.y<590&&o.l===lane){
+if(o.type==="coin"){coins++;score+=10;return false}
+if(o.type==="block"&&jy>45)return true;
+if(o.type==="bar"&&sl>0)return true;
+end();return false;
+}
+return o.y<700;
+});
+document.getElementById("score").textContent=Math.floor(score);
+document.getElementById("coins").textContent=coins;
+draw();
+if(running)requestAnimationFrame(loop);
+}
+function begin(){
+lane=1;score=0;coins=0;items=[];frame=0;jy=0;vy=0;sl=0;running=true;
+document.getElementById("start").style.display="none";
+loop();
+}
+draw();
+</script>
+</body>
+</html>

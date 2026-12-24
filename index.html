@@ -565,3 +565,64 @@ canvas.addEventListener("touchend",e=>{
 
 </body>
 </html>
+
+let musicTimer = null;
+let musicStep = 0;
+
+function startMusic(){
+ if(muted) return;
+
+ if(!audioCtx){
+  audioCtx = new (window.AudioContext ||
+   window.webkitAudioContext)();
+ }
+
+ audioCtx.resume();
+ stopMusic();
+ musicStep = 0;
+
+ musicTimer = setInterval(()=>{
+  if(!running || muted) return;
+
+  const t = audioCtx.currentTime;
+  const melody = [
+   523,659,784,659,
+   587,698,880,698,
+   659,784,988,784,
+   587,698,880,784
+  ];
+
+  function note(freq,duration,type,volume){
+   const osc=audioCtx.createOscillator();
+   const gain=audioCtx.createGain();
+
+   osc.type=type;
+   osc.frequency.value=freq;
+   gain.gain.setValueAtTime(volume,t);
+   gain.gain.exponentialRampToValueAtTime(
+    .001,t+duration
+   );
+
+   osc.connect(gain);
+   gain.connect(audioCtx.destination);
+   osc.start(t);
+   osc.stop(t+duration);
+  }
+
+  note(melody[musicStep%16],.14,"sawtooth",.035);
+  note(110,.22,"sine",.08);
+
+  if(musicStep%4===0)
+   note(220,.12,"triangle",.07);
+
+  musicStep++;
+ },160);
+}
+
+function stopMusic(){
+ if(musicTimer){
+  clearInterval(musicTimer);
+  musicTimer=null;
+ }
+}
+
